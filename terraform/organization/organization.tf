@@ -30,3 +30,20 @@ resource "aws_organizations_organization" "this" {
 locals {
   root_id = aws_organizations_organization.this.roots[0].id
 }
+
+
+# ------The Organization Units -----------
+# Security, Workloads and Sandbox sit at the root
+# Prod and NonProd OUs sit under Workloads
+
+resource "aws_organizations_organizational_unit" "top" {
+  for_each  = toset(["Security", "Workloads", "Sandbox"])
+  name      = each.key
+  parent_id = local.root_id
+}
+
+resource "aws_organizations_organizational_unit" "workloads" {
+  for_each  = toset(["Prod", "NonProd"])
+  name      = each.key
+  parent_id = aws_organizations_organizational_unit.top["Workloads"].id
+}
