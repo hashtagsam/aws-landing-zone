@@ -163,7 +163,7 @@ data "aws_iam_policy_document" "trust" {
   }
 }
 
-# Plan role: runs untrusted PR code. Reads everything in the management
+#-------Plan role: runs untrusted PR code. Reads everything in the management --------
 # account (incl. state) and may hop into member accounts ONLY through their
 # read-only LandingZoneReadOnly role - never OrganizationAccountAccessRole.
 data "aws_iam_policy_document" "plan_guardrails" {
@@ -207,9 +207,45 @@ data "aws_iam_policy_document" "plan_guardrails" {
   }
 }
 
+# --------------Apply role ---------------------
+# Apply role: administers the whole organisation, so explicit denies remove
+# the irreversible and the dangerous. Closing accounts, deleting the org and
+# switching off audit/detection can only be done by a human, locally.
+data "aws_iam_policy_document" "apply_guardrails" {
+  statement {
+    sid    = "NoIrreversibleOrgChanges"
+    effect = "Deny"
+    actions = [
+      "organizations:LeaveOrganization", "organizations:DeleteOrganization",
+      "organizations:CloseAccount", "organizations:RemoveAccountFromOrganization",
+      "account:CloseAccount",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid    = "NoBackdoorsNoBlindness"
+    effect = "Deny"
+    actions = [
+      "iam:CreateUser", "iam:CreateAccessKey", "iam:CreateLoginProfile",
+      "cloudtrail:StopLogging", "cloudtrail:DeleteTrail",
+      "guardduty:DeleteDetector", "securityhub:DisableSecurityHub",
+      "config:DeleteConfigurationRecorder", "config:StopConfigurationRecorder",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "ProtectStateBucket"
+    effect    = "Deny"
+    actions   = ["s3:DeleteBucket", "s3:PutBucketPolicy", "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration"]
+    resources = [aws_s3_bucket.state.arn]
+  }
+}
+#---------------------------
+
 locals {
   roles = {
-    plan = { managed = "ReadOnlyAccess", guardrails = data.aws_iam_policy_document.plan_guardrails.json }
+    plan  = { managed = "ReadOnlyAccess", guardrails = data.aws_iam_policy_document.plan_guardrails.json }
+    apply = { managed = "AdministratorAccess", guardrails = data.aws_iam_policy_document.apply_guardrails.json }
   }
 }
 
