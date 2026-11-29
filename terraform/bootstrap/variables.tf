@@ -34,3 +34,9 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "member_readonly_role_name" {
+  description = "Read-only role in each member account that the plan role may assume."
+  type        = string
+  default     = "LandingZoneReadOnly"
+}

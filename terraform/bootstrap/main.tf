@@ -138,3 +138,99 @@ data "aws_iam_openid_connect_provider" "github" {
 locals {
   oidc_provider_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
 }
+
+data "aws_iam_policy_document" "trust" {
+  for_each = {
+    plan  = ["repo:${local.repo}:pull_request", "repo:${local.repo}:ref:refs/heads/main"]
+    apply = ["repo:${local.repo}:environment:${var.github_environment}"]
+  }
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.oidc_provider_arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = each.value
+    }
+  }
+}
+
+# Plan role: runs untrusted PR code. Reads everything in the management
+# account (incl. state) and may hop into member accounts ONLY through their
+# read-only LandingZoneReadOnly role - never OrganizationAccountAccessRole.
+data "aws_iam_policy_document" "plan_guardrails" {
+  statement {
+    sid       = "DecryptState" # ReadOnlyAccess has no kms:Decrypt
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.state.arn]
+  }
+  statement {
+    sid       = "ReadMemberAccounts"
+    actions   = ["sts:AssumeRole"]
+    resources = ["arn:aws:iam::*:role/${var.member_readonly_role_name}"]
+  }
+  statement {
+    effect = "Deny"
+    actions = [
+      "secretsmanager:GetSecretValue", "dynamodb:GetItem", "dynamodb:Query",
+      "dynamodb:Scan", "sqs:ReceiveMessage", "lambda:GetFunction",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    effect        = "Deny"
+    actions       = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+    not_resources = ["arn:aws:ssm:*::parameter/aws/service/*"]
+  }
+  statement {
+    effect        = "Deny"
+    actions       = ["s3:GetObject", "s3:GetObjectVersion"]
+    not_resources = ["${aws_s3_bucket.state.arn}/*"]
+  }
+  statement {
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.state.arn}/*"]
+  }
+  statement {
+    effect        = "Deny"
+    actions       = ["kms:Decrypt"]
+    not_resources = [aws_kms_key.state.arn]
+  }
+}
+
+locals {
+  roles = {
+    plan = { managed = "ReadOnlyAccess", guardrails = data.aws_iam_policy_document.plan_guardrails.json }
+  }
+}
+
+resource "aws_iam_role" "ci" {
+  for_each             = local.roles
+  name                 = "${var.project}-gha-${each.key}"
+  assume_role_policy   = data.aws_iam_policy_document.trust[each.key].json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "ci" {
+  #checkov:skip=CKV_AWS_274:Apply role administers the org; limited by OIDC trust, approval gate and explicit denies
+  for_each   = local.roles
+  role       = aws_iam_role.ci[each.key].name
+  policy_arn = "arn:aws:iam::aws:policy/${each.value.managed}"
+}
+
+resource "aws_iam_role_policy" "guardrails" {
+  for_each = local.roles
+  name     = "guardrails"
+  role     = aws_iam_role.ci[each.key].id
+  policy   = each.value.guardrails
+}
+
