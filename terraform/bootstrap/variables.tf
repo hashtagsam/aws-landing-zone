@@ -11,3 +11,26 @@ variable "region" {
   type    = string
   default = "eu-west-2"
 }
+
+
+variable "github_org" {
+  description = "GitHub user or org that owns the repo."
+  type        = string
+}
+
+variable "github_repo" {
+  type    = string
+  default = "aws-landing-zone"
+}
+
+variable "github_environment" {
+  description = "GitHub Environment (with required reviewers) allowed to use the apply role."
+  type        = string
+  default     = "management"
+}
+
+variable "create_github_oidc_provider" {
+  description = "false if the account already has the GitHub OIDC provider (e.g. from another project)."
+  type        = bool
+  default     = true
+}
