@@ -4,6 +4,27 @@
 
 locals {
   scps = {
+    # 1. Identity: stay in the org, no root user, no long-lived IAM users (SSO only)
+    "lz-identity-guardrails" = {
+      description = "Deny leaving the org, root user activity and IAM user/key creation"
+      targets     = { root = local.root_id }
+      content = {
+        Version = "2012-10-17"
+        Statement = [
+          { Sid = "DenyLeaveOrg", Effect = "Deny", Action = "organizations:LeaveOrganization", Resource = "*" },
+          {
+            Sid       = "DenyRootUser", Effect = "Deny", Action = "*", Resource = "*"
+            Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:root" } }
+          },
+          {
+            Sid    = "DenyIamUsers", Effect = "Deny", Resource = "*"
+            Action = ["iam:CreateUser", "iam:CreateAccessKey", "iam:CreateLoginProfile"]
+          },
+        ]
+      }
+    }
+
+    
     # 4. Sandbox cost cap: small instance families only
     "lz-sandbox-cost-guardrails" = {
       description = "Sandbox: only t3/t4g instances"
