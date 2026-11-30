@@ -8,3 +8,21 @@ variable "region" {
   type        = string
   default     = "eu-west-2"
 }
+
+
+variable "notification_email" {
+  description = "Your email: budget/anomaly alerts, and the base for member-account emails via plus-addressing."
+  type        = string
+  sensitive   = true # redacted in plan output (CI job summaries are public)
+  validation {
+    condition     = can(regex("^[^@+]+@[^@]+$", var.notification_email))
+    error_message = "A plain address without '+', e.g. you@gmail.com."
+  }
+}
+
+variable "account_emails" {
+  description = "Optional per-account email overrides, e.g. { sandbox = \"other@example.com\" }. Every AWS account needs a unique email."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
+}

@@ -1,0 +1,11 @@
+# cp terraform.tfvars.example terraform.tfvars   (git-ignored)
+
+# Member accounts get you+aws-security@..., you+aws-prod@... (Gmail/Outlook
+# deliver all of them to this inbox). Each AWS account needs a unique email.
+notification_email = "you@gmail.com"
+
+# Only if plus-addressing doesn't work for you:
+# account_emails = { security = "a@example.com", prod = "b@example.com", nonprod = "c@example.com", sandbox = "d@example.com" }
+
+# allowed_regions    = ["eu-west-2"]
+# monthly_budget_usd = { management = 50, security = 10, prod = 20, nonprod = 20, sandbox = 10 }

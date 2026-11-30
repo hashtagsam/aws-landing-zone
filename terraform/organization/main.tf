@@ -26,4 +26,11 @@ data "aws_caller_identity" "current" {}
 
 locals {
   management_account_id = data.aws_caller_identity.current.account_id
+
+  # you@example.com -> you+aws-security@example.com (plus-addressing: one inbox)
+  email_parts = split("@", var.notification_email)
+  account_emails = {
+    for name in keys(local.accounts) :
+    name => lookup(var.account_emails, name, "${local.email_parts[0]}+aws-${name}@${local.email_parts[1]}")
+  }
 }

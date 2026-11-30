@@ -47,3 +47,35 @@ resource "aws_organizations_organizational_unit" "workloads" {
   name      = each.key
   parent_id = aws_organizations_organizational_unit.top["Workloads"].id
 }
+
+# -----------------
+locals {
+  ou_ids = {
+    sandbox = aws_organizations_organizational_unit.top["Sandbox"].id
+  }
+  # Fixed set: the security stack has one provider per account, by these keys
+  accounts = {
+    sandbox = "lz-sandbox"
+  }
+}
+
+
+# Created without a sign-up, card or phone check: the management account pays.
+# Deleting one CLOSES the AWS account (90-day suspension), so they are locked
+# here and by a conftest policy; closing is a deliberate manual act.
+resource "aws_organizations_account" "this" {
+  for_each                   = local.accounts
+  name                       = each.value
+  email                      = local.account_emails[each.key]
+  parent_id                  = local.ou_ids[each.key]
+  role_name                  = "OrganizationAccountAccessRole"
+  iam_user_access_to_billing = "DENY"
+  close_on_deletion          = true
+
+  lifecycle {
+    prevent_destroy = true
+    # role_name/billing can't be read back after creation; a changed email would
+    # force a REPLACE (= close the account), so changes to it are ignored too
+    ignore_changes = [role_name, iam_user_access_to_billing, email]
+  }
+}
