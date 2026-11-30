@@ -26,3 +26,9 @@ variable "account_emails" {
   default     = {}
   sensitive   = true
 }
+
+variable "allowed_regions" {
+  description = "Regions member accounts may use (SCP). Must include var.region."
+  type        = list(string)
+  default     = ["eu-west-2"]
+}

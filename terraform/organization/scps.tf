@@ -24,7 +24,31 @@ locals {
       }
     }
 
-    
+    # 3. Data residency + smaller attack surface: only approved regions.
+    #    Global services (IAM, Organizations, billing, Route 53, CloudFront...)
+    #    are exempt because they are served from us-east-1.
+    "lz-region-restriction" = {
+      description = "Deny regional services outside the approved regions"
+      targets     = { root = local.root_id }
+      content = {
+        Version = "2012-10-17"
+        Statement = [{
+          Sid = "DenyUnapprovedRegions", Effect = "Deny", Resource = "*"
+          NotAction = [
+            "a4b:*", "access-analyzer:*", "account:*", "acm:*", "aws-marketplace:*", "aws-portal:*",
+            "billing:*", "budgets:*", "ce:*", "cloudfront:*", "config:*", "cur:*", "directconnect:*",
+            "ec2:DescribeRegions", "ec2:DescribeTransitGateways", "ec2:DescribeVpnGateways",
+            "fms:*", "freetier:*", "globalaccelerator:*", "health:*", "iam:*", "kms:*",
+            "networkmanager:*", "organizations:*", "pricing:*", "route53:*", "route53domains:*",
+            "s3:GetAccountPublic*", "s3:ListAllMyBuckets", "s3:PutAccountPublic*",
+            "shield:*", "sso:*", "sts:*", "support:*", "tag:*", "trustedadvisor:*",
+            "waf:*", "waf-regional:*", "wafv2:*", "wellarchitected:*",
+          ]
+          Condition = { StringNotEquals = { "aws:RequestedRegion" = var.allowed_regions } }
+        }]
+      }
+    }
+
     # 4. Sandbox cost cap: small instance families only
     "lz-sandbox-cost-guardrails" = {
       description = "Sandbox: only t3/t4g instances"
