@@ -51,11 +51,17 @@ resource "aws_organizations_organizational_unit" "workloads" {
 # -----------------
 locals {
   ou_ids = {
-    sandbox = aws_organizations_organizational_unit.top["Sandbox"].id
+    security = aws_organizations_organizational_unit.top["Security"].id
+    sandbox  = aws_organizations_organizational_unit.top["Sandbox"].id
+    prod     = aws_organizations_organizational_unit.workloads["Prod"].id
+    nonprod  = aws_organizations_organizational_unit.workloads["NonProd"].id
   }
   # Fixed set: the security stack has one provider per account, by these keys
   accounts = {
-    sandbox = "lz-sandbox"
+    security = "lz-security"
+    prod     = "lz-prod"
+    nonprod  = "lz-nonprod"
+    sandbox  = "lz-sandbox"
   }
 }
 
