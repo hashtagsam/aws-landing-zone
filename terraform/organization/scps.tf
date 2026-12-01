@@ -2,7 +2,17 @@
 # account can have, whatever its IAM policies say. They never apply to the
 # management account, and they don't apply to AWS service-linked roles.
 
+# Terraform reaches member accounts through OrganizationAccountAccessRole, so
+# that role is the single break-glass exception to the baseline protection.
+
 locals {
+  breakglass_role = "arn:aws:iam::*:role/OrganizationAccountAccessRole"
+  baseline_roles = [
+    "arn:aws:iam::*:role/OrganizationAccountAccessRole",
+    "arn:aws:iam::*:role/LandingZoneReadOnly",
+    "arn:aws:iam::*:role/lz-config-recorder",
+  ]
+
   scps = {
     # 1. Identity: stay in the org, no root user, no long-lived IAM users (SSO only)
     "lz-identity-guardrails" = {
@@ -23,6 +33,36 @@ locals {
         ]
       }
     }
+
+    # 2. Detection: nobody but the landing zone can switch off or tamper with
+    #    the audit trail, threat detection, Config or the baseline itself
+    "lz-protect-security-baseline" = {
+      description = "Deny disabling CloudTrail, GuardDuty, Security Hub, Config and baseline controls"
+      targets     = { root = local.root_id }
+      content = {
+        Version = "2012-10-17"
+        Statement = [
+          {
+            Sid = "ProtectDetection", Effect = "Deny", Resource = "*"
+            Action = [
+              "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors",
+              "guardduty:DeleteDetector", "guardduty:UpdateDetector", "guardduty:DisassociateFromAdministratorAccount", "guardduty:DisassociateFromMasterAccount",
+              "securityhub:DisableSecurityHub", "securityhub:DisassociateFromAdministratorAccount", "securityhub:DisassociateFromMasterAccount",
+              "config:DeleteConfigurationRecorder", "config:StopConfigurationRecorder", "config:PutConfigurationRecorder",
+              "config:DeleteDeliveryChannel", "config:PutDeliveryChannel",
+              "s3:PutAccountPublicAccessBlock", "ec2:DisableEbsEncryptionByDefault",
+            ]
+            Condition = { ArnNotLike = { "aws:PrincipalArn" = local.breakglass_role } }
+          },
+          {
+            Sid       = "ProtectBaselineRoles", Effect = "Deny", Resource = local.baseline_roles
+            Action    = ["iam:DeleteRole", "iam:UpdateAssumeRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy"]
+            Condition = { ArnNotLike = { "aws:PrincipalArn" = local.breakglass_role } }
+          },
+        ]
+      }
+    }
+
 
     # 3. Data residency + smaller attack surface: only approved regions.
     #    Global services (IAM, Organizations, billing, Route 53, CloudFront...)
