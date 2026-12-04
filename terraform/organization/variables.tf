@@ -32,3 +32,14 @@ variable "allowed_regions" {
   type        = list(string)
   default     = ["eu-west-2"]
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly budget per account, in USD."
+  type        = map(number)
+  default     = { management = 50, security = 10, prod = 20, nonprod = 20, sandbox = 10 }
+}
+
+variable "anomaly_threshold_usd" {
+  type    = number
+  default = 5
+}
