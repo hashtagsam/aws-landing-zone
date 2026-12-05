@@ -18,3 +18,9 @@ variable "member_role_name" {
   type        = string
   default     = "OrganizationAccountAccessRole"
 }
+
+
+variable "log_retention_days" {
+  type    = number
+  default = 365
+}
