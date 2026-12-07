@@ -47,3 +47,10 @@ provider "aws" {
   assume_role { role_arn = "arn:aws:iam::${local.ids["security"]}:role/${var.member_role_name}" }
   default_tags { tags = local.tags }
 }
+
+provider "aws" {
+  alias  = "sandbox"
+  region = var.region
+  assume_role { role_arn = "arn:aws:iam::${local.ids["sandbox"]}:role/${var.member_role_name}" }
+  default_tags { tags = local.tags }
+}
