@@ -6,4 +6,5 @@ module "baseline_sandbox" {
   providers     = { aws = aws.sandbox }
   config_bucket = aws_s3_bucket.logs.id
   depends_on    = [aws_s3_bucket_policy.logs]
+  plan_role_arn = var.plan_role_arn
 }

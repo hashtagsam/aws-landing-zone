@@ -24,3 +24,8 @@ variable "log_retention_days" {
   type    = number
   default = 365
 }
+
+variable "plan_role_arn" {
+  description = "CI plan role (bootstrap output) trusted by LandingZoneReadOnly in member accounts. Set as TF_VAR_plan_role_arn."
+  type        = string
+}

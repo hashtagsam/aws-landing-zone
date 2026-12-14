@@ -108,3 +108,50 @@ resource "aws_config_configuration_recorder_status" "this" {
   is_enabled = true
   depends_on = [aws_config_delivery_channel.this]
 }
+
+#------------------------------------------------ CI read-only access ---
+# The CI plan role (management account) may assume this, and only this, in
+# member accounts. Plans on pull requests never hold write access anywhere.
+
+data "aws_iam_policy_document" "readonly_trust" {
+  count = var.plan_role_arn == "" ? 0 : 1
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = [var.plan_role_arn]
+    }
+  }
+}
+
+resource "aws_iam_role" "readonly" {
+  count                = var.plan_role_arn == "" ? 0 : 1
+  name                 = "LandingZoneReadOnly"
+  assume_role_policy   = data.aws_iam_policy_document.readonly_trust[0].json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "readonly" {
+  count      = var.plan_role_arn == "" ? 0 : 1
+  role       = aws_iam_role.readonly[0].name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+data "aws_iam_policy_document" "readonly_deny_data" {
+  statement {
+    effect = "Deny"
+    actions = [
+      "s3:GetObject", "s3:GetObjectVersion", "secretsmanager:GetSecretValue",
+      "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath",
+      "dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan", "kms:Decrypt",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "readonly_deny_data" {
+  count  = var.plan_role_arn == "" ? 0 : 1
+  name   = "deny-data-access"
+  role   = aws_iam_role.readonly[0].id
+  policy = data.aws_iam_policy_document.readonly_deny_data.json
+}

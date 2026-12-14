@@ -31,3 +31,9 @@ variable "config_resource_types" {
     "AWS::Lambda::Function",
   ]
 }
+
+variable "plan_role_arn" {
+  description = "CI plan role allowed to assume LandingZoneReadOnly. Empty = don't create the role (management account)."
+  type        = string
+  default     = ""
+}
