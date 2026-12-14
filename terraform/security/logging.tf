@@ -197,6 +197,49 @@ data "aws_iam_policy_document" "logs_bucket" {
       values   = [local.trail_arn]
     }
   }
+
+
+  # Config recorder roles of org accounts (each role's own policy limits it
+  # to its own account prefix)
+  statement {
+    sid       = "ConfigRecordersWrite"
+    actions   = ["s3:PutObject"]
+    resources = [for id in local.all_ids : "${aws_s3_bucket.logs.arn}/config/AWSLogs/${id}/*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::*:role/lz-config-recorder"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:PrincipalOrgID"
+      values   = [local.org_id]
+    }
+  }
+
+  statement {
+    sid       = "ConfigRecordersCheckBucket"
+    actions   = ["s3:GetBucketAcl", "s3:ListBucket"]
+    resources = [aws_s3_bucket.logs.arn]
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::*:role/lz-config-recorder"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:PrincipalOrgID"
+      values   = [local.org_id]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "logs" {
@@ -221,3 +264,4 @@ resource "aws_cloudtrail" "org" {
   enable_log_file_validation    = true # signed digests prove logs weren't altered
   depends_on                    = [aws_s3_bucket_policy.logs]
 }
+

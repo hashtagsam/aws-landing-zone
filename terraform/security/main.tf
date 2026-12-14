@@ -31,6 +31,7 @@ locals {
   management_id = data.terraform_remote_state.org.outputs.management_account_id
   ids           = data.terraform_remote_state.org.outputs.account_ids
   tags          = { Project = var.project, ManagedBy = "terraform", Stack = "security" }
+  all_ids       = concat([local.management_id], values(local.ids))
 }
 
 # Management account: your own credentials
