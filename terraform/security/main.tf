@@ -50,6 +50,21 @@ provider "aws" {
 }
 
 provider "aws" {
+  alias  = "prod"
+  region = var.region
+  assume_role { role_arn = "arn:aws:iam::${local.ids["prod"]}:role/${var.member_role_name}" }
+  default_tags { tags = local.tags }
+}
+
+provider "aws" {
+  alias  = "nonprod"
+  region = var.region
+  assume_role { role_arn = "arn:aws:iam::${local.ids["nonprod"]}:role/${var.member_role_name}" }
+  default_tags { tags = local.tags }
+}
+
+
+provider "aws" {
   alias  = "sandbox"
   region = var.region
   assume_role { role_arn = "arn:aws:iam::${local.ids["sandbox"]}:role/${var.member_role_name}" }

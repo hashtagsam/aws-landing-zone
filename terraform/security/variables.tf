@@ -29,3 +29,15 @@ variable "plan_role_arn" {
   description = "CI plan role (bootstrap output) trusted by LandingZoneReadOnly in member accounts. Set as TF_VAR_plan_role_arn."
   type        = string
 }
+
+variable "manage_management_ebs_encryption" {
+  description = "false if another stack (e.g. the Karpenter project) already manages EBS default encryption in the management account."
+  type        = bool
+  default     = false
+}
+
+variable "allowed_regions" {
+  description = "Regions the Config aggregator collects from (match the region SCP)."
+  type        = list(string)
+  default     = ["eu-west-2"]
+}

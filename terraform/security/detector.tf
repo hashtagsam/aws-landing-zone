@@ -31,3 +31,39 @@ resource "aws_securityhub_member" "this" {
   account_id = each.value
   depends_on = [aws_securityhub_organization_configuration.this]
 }
+
+
+#------------------------------------------------- Config aggregator ---
+# Read-only, org-wide view of every account's recorded configuration
+data "aws_iam_policy_document" "aggregator_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["config.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "aggregator" {
+  provider           = aws.security
+  name               = "lz-config-aggregator"
+  assume_role_policy = data.aws_iam_policy_document.aggregator_trust.json
+}
+
+resource "aws_iam_role_policy_attachment" "aggregator" {
+  provider   = aws.security
+  role       = aws_iam_role.aggregator.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSConfigRoleForOrganizations"
+}
+
+resource "aws_config_configuration_aggregator" "org" {
+  provider = aws.security
+  name     = "lz-organization"
+  organization_aggregation_source {
+    all_regions = false
+    regions     = var.allowed_regions
+    role_arn    = aws_iam_role.aggregator.arn
+  }
+  depends_on = [aws_iam_role_policy_attachment.aggregator]
+}
