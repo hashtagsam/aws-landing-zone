@@ -50,8 +50,10 @@ locals {
 # account it's assigned to. Short sessions limit the value of stolen tokens.
 
 locals {
-  permission_sets = {
+    permission_sets = {
     AdministratorAccess = { description = "Full admin, 1-hour sessions", duration = "PT1H", policy = "AdministratorAccess" }
+    ReadOnlyAccess      = { description = "Read-only, for audit and troubleshooting", duration = "PT4H", policy = "ReadOnlyAccess" }
+    Billing             = { description = "Cost and billing views", duration = "PT4H", policy = "job-function/Billing" }
   }
 }
 
@@ -78,11 +80,15 @@ resource "aws_ssoadmin_managed_policy_attachment" "this" {
 locals {
   groups = {
     PlatformAdmins = "Administer every account"
+    SecurityAudit  = "Read-only across every account"
+    FinOps         = "Billing and cost views"
   }
 
   # group => { permission set, accounts }
   access = {
-    PlatformAdmins = { permission_set = "AdministratorAccess", accounts = ["sandbox"] }
+    PlatformAdmins = { permission_set = "AdministratorAccess", accounts = keys(local.accounts) }
+    SecurityAudit  = { permission_set = "ReadOnlyAccess", accounts = keys(local.accounts) }
+    FinOps         = { permission_set = "Billing", accounts = ["management"] }
   }
 
   assignments = merge([
