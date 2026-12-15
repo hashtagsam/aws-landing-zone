@@ -1,0 +1,14 @@
+# cp terraform.tfvars.example terraform.tfvars   (git-ignored)
+# After apply, set your password: IAM Identity Center console -> Users ->
+# <you> -> Reset password -> "Send an email". Then add MFA at first sign-in.
+
+users = {
+  "your.name" = {
+    given_name  = "Your"
+    family_name = "Name"
+    email       = "you@gmail.com"
+    groups      = ["PlatformAdmins", "FinOps"]
+  }
+  # A second identity is a good way to prove least privilege:
+  # "auditor" = { given_name = "Audit", family_name = "User", email = "you+auditor@gmail.com", groups = ["SecurityAudit"] }
+}
