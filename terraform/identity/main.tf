@@ -50,7 +50,7 @@ locals {
 # account it's assigned to. Short sessions limit the value of stolen tokens.
 
 locals {
-    permission_sets = {
+  permission_sets = {
     AdministratorAccess = { description = "Full admin, 1-hour sessions", duration = "PT1H", policy = "AdministratorAccess" }
     ReadOnlyAccess      = { description = "Read-only, for audit and troubleshooting", duration = "PT4H", policy = "ReadOnlyAccess" }
     Billing             = { description = "Cost and billing views", duration = "PT4H", policy = "job-function/Billing" }
