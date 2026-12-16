@@ -1,0 +1,8 @@
+# Every skip is a documented, accepted risk - not noise switched off.
+# Resource-specific skips live next to the resource as #checkov:skip comments.
+framework: [terraform, github_actions, secrets]
+skip-check:
+  - CKV_TF_1      # no registry modules used; local module only
+  - CKV_AWS_18    # state bucket access logging: prod hardening, out of lab scope
+  - CKV2_AWS_62   # state bucket event notifications: same
+  - CKV_AWS_144   # state bucket cross-region replication: same
