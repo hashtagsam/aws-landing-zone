@@ -42,4 +42,5 @@ variable "monthly_budget_usd" {
 variable "anomaly_threshold_usd" {
   type    = number
   default = 5
-}
+} # CI test
+# CI test

@@ -23,7 +23,7 @@ variable "users" {
     email       = string
     groups      = list(string)
   }))
-    validation {
+  validation {
     condition     = alltrue([for u in values(var.users) : alltrue([for g in u.groups : contains(["PlatformAdmins", "SecurityAudit", "FinOps"], g)])])
     error_message = "Groups must be PlatformAdmins, SecurityAudit or FinOps."
   }

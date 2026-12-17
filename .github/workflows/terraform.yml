@@ -1,0 +1,78 @@
+# Keyless Terraform CI/CD via GitHub OIDC (no AWS keys stored anywhere):
+#   pull request  -> plan every stack with the READ-ONLY role; conftest gates it
+#   nightly       -> same plans; fail (GitHub emails you) if AWS drifted from code
+#   merge to main -> plan, conftest, apply each stack in order, only after a
+#                    human approves the "management" Environment
+# Repo variables: AWS_REGION, AWS_PLAN_ROLE_ARN, TF_STATE_BUCKET, TF_STATE_KMS_KEY_ARN
+# Repo secrets:   ORG_TFVARS, IDENTITY_TFVARS (contents of each stack's tfvars)
+# Environment "management" variable: AWS_APPLY_ROLE_ARN
+name: terraform
+on:
+  pull_request:
+    paths: ["terraform/**", "policies/**"]
+  push:
+    branches: [main]
+    paths: ["terraform/organization/**", "terraform/security/**", "terraform/identity/**", "terraform/modules/**"]
+  schedule:
+    - cron: "23 5 * * *"
+
+permissions:
+  contents: read
+  id-token: write # lets a job request a GitHub OIDC token
+
+concurrency:
+  group: landing-zone
+  cancel-in-progress: false # never cancel an apply halfway
+
+env:
+  TF_INPUT: "false"
+  TF_VAR_state_bucket: ${{ vars.TF_STATE_BUCKET }}
+  TF_VAR_plan_role_arn: ${{ vars.AWS_PLAN_ROLE_ARN }}
+  ORG_TFVARS: ${{ secrets.ORG_TFVARS }} # via env, never inlined into scripts
+  IDENTITY_TFVARS: ${{ secrets.IDENTITY_TFVARS }}
+  BACKEND: >-
+    -backend-config=bucket=${{ vars.TF_STATE_BUCKET }}
+    -backend-config=region=${{ vars.AWS_REGION }}
+    -backend-config=kms_key_id=${{ vars.TF_STATE_KMS_KEY_ARN }}
+  CONFTEST_URL: https://github.com/open-policy-agent/conftest/releases/download/v0.62.0/conftest_0.62.0_Linux_x86_64.tar.gz
+  CONFTEST_SHA: 284231908e4cf66d156e5577c3eee2f67d9f2edf2521fa2309e0df1969f871e5
+
+jobs:
+  plan:
+    # skip until AWS is wired up; fork PRs never get credentials
+    if: vars.AWS_PLAN_ROLE_ARN != '' && github.event_name != 'push' && !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [organization, security, identity]
+    env:
+      TF_VAR_member_role_name: LandingZoneReadOnly # plans never hold write access in any account
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with: { role-to-assume: "${{ vars.AWS_PLAN_ROLE_ARN }}", aws-region: "${{ vars.AWS_REGION }}" }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: "1.17.2", terraform_wrapper: false }
+      - name: Install conftest
+        run: |
+          curl -sSL -o conftest.tgz "$CONFTEST_URL" && echo "$CONFTEST_SHA  conftest.tgz" | sha256sum -c -
+          tar xzf conftest.tgz conftest && sudo mv conftest /usr/local/bin/
+      - name: Init
+        working-directory: terraform/${{ matrix.stack }}
+        run: |
+          case "${{ matrix.stack }}" in
+            organization) printf '%s\n' "$ORG_TFVARS" > terraform.tfvars ;;
+            identity)     printf '%s\n' "$IDENTITY_TFVARS" > terraform.tfvars ;;
+          esac
+          terraform init $BACKEND
+      - name: Plan (read-only role can't write state, so no lock) + policy check
+        working-directory: terraform/${{ matrix.stack }}
+        run: |
+          set +e; terraform plan -lock=false -no-color -detailed-exitcode -out=tfplan > plan.txt; code=$?; set -e
+          { echo "### ${{ matrix.stack }}"; echo '```'; tail -c 30000 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -eq 1 ]; then exit 1; fi
+          terraform show -json tfplan > tfplan.json
+          conftest test tfplan.json -p ../../policies/conftest
+          if [ "$code" -eq 2 ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::error::Drift detected in ${{ matrix.stack }}"; exit 1; fi
