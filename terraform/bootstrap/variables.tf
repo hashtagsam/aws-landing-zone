@@ -40,3 +40,13 @@ variable "member_readonly_role_name" {
   type        = string
   default     = "LandingZoneReadOnly"
 }
+
+variable "github_owner_id" {
+  description = "Immutable numeric ID of the GitHub owner (gh api repos/OWNER/REPO --jq .owner.id)."
+  type        = string
+}
+
+variable "github_repo_id" {
+  description = "Immutable numeric ID of the repository (gh api repos/OWNER/REPO --jq .id)."
+  type        = string
+}

@@ -20,7 +20,8 @@ data "aws_caller_identity" "current" {}
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
-  repo       = "${var.github_org}/${var.github_repo}"
+  # GitHub's immutable sub format: repo:OWNER@OWNER_ID/REPO@REPO_ID:...
+  repo = "${var.github_org}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 }
 
 #------------------------------------------------------------- state ---
